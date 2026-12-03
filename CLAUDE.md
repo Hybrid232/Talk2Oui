@@ -356,6 +356,16 @@ cd Talk2Oui
 
 **Shared message format:** the format in *Architecture and message protocol* is the team's shared format. Role 1 approves any change to it, and the change gets added to this doc at the same time.
 
+**Linux install and multi-computer use (added Dec 3, 2026)**
+
+The message format did not change. What was added:
+
+- `test_client.py` takes the server address as an argument (`python3 test_client.py 192.168.1.20`), or asks for it, defaulting to `127.0.0.1`. A wrong address fails after 5 seconds with a clear message.
+- `chat_server.py` prints its network address at startup so others know what to connect to (`local_ip()`).
+- `install.sh` / `uninstall.sh`: installs to `/opt/talk2oui`, adds the `talk2oui` and `talk2oui-server` commands, an app-menu launcher (`linux/talk2oui.desktop`), and opens port 5000 if `ufw` is on. `--service` also installs `linux/talk2oui.service` (systemd) so the server runs in the background.
+- `.gitattributes` keeps Linux line endings for scripts committed from Windows.
+- If the team picks Role 4's `client.py` as the final client, point the `talk2oui` command in `install.sh` at it and give it the same server-address argument.
+
 **Check-ins:** two a week, 10–15 minutes. Each person answers: What did I finish? What's next? Am I stuck?
 
 **Setup tasks**

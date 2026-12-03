@@ -95,6 +95,19 @@ def handle_client(connection, address):
         remove_client(connection)
 
 
+def local_ip():
+    """Find this computer's address on the local network."""
+    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        # Picks the network card used to reach the internet; no data is sent
+        probe.connect(("8.8.8.8", 80))
+        return probe.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+    finally:
+        probe.close()
+
+
 def start_server():
     """Start the chat server and accept multiple users."""
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -103,6 +116,7 @@ def start_server():
     server.bind((HOST, PORT))
     server.listen()
     print(f"Chat server listening on {HOST}:{PORT}")
+    print(f"Other computers can join with server address {local_ip()}")
     try:
         while True:
             connection, address = server.accept()

@@ -1,9 +1,19 @@
 #!/usr/bin/env python3
 import socket
+import sys
 import threading
 
-SERVER_IP = "127.0.0.1"
+# Used when no server address is given (the server is on this computer)
+DEFAULT_SERVER_IP = "127.0.0.1"
 SERVER_PORT = 5000
+
+
+def get_server_ip():
+    """Use the server address from the command line, or ask for one."""
+    if len(sys.argv) > 1:
+        return sys.argv[1]
+    answer = input(f"Server address [{DEFAULT_SERVER_IP}]: ").strip()
+    return answer or DEFAULT_SERVER_IP
 
 
 def receive_messages(connection):
@@ -20,8 +30,15 @@ def receive_messages(connection):
 
 
 def start_client():
-    connection = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    connection.connect((SERVER_IP, SERVER_PORT))
+    server_ip = get_server_ip()
+    try:
+        # Give up after 5 seconds instead of hanging on a wrong address
+        connection = socket.create_connection((server_ip, SERVER_PORT), timeout=5)
+        connection.settimeout(None)
+    except OSError as error:
+        print(f"Could not connect to {server_ip}:{SERVER_PORT} ({error})")
+        print("Check that the server is running and the address is correct.")
+        sys.exit(1)
     welcome_message = connection.recv(1024).decode("utf-8")
     print(welcome_message.strip())
     username = input("Username: ")

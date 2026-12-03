@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Talk2Oui
+Comment=Terminal chat room
+Exec=talk2oui
+Icon=utilities-terminal
+Terminal=true
+Categories=Network;Chat;

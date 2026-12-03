@@ -1,0 +1,15 @@
+# Runs the Talk2Oui chat server in the background (installed by install.sh --service)
+[Unit]
+Description=Talk2Oui chat server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 -u /opt/talk2oui/chat_server.py
+# Restart the server automatically if it crashes
+Restart=on-failure
+# Run as a temporary user with no special permissions
+DynamicUser=yes
+
+[Install]
+WantedBy=multi-user.target
