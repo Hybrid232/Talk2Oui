@@ -602,7 +602,7 @@ John: What's up?
 3. **Endless loop on disconnect.** When the server closes, `recv` returns empty bytes instead of raising an error, so the loop prints blank lines forever. Add `if not data: break` (as in Role 3's `test_client.py`).
 4. **No line endings.** Sends should end in `\n` and use `sendall`, matching the one-message-per-line protocol. Otherwise the username and first message can arrive merged.
 5. **Bare `except:`.** Catch `OSError` instead, so real bugs aren't hidden.
-6. **Own messages show twice.** The server broadcasts to everyone, including the sender, so the user sees their typed line and then the echoed `Manish: Hi Sarah!`. Decide whether that's wanted.
+6. **Own messages show twice.** The server broadcasts to everyone, including the sender, so the user sees their typed line and then the echoed `Manish: Hi Sarah!`. Decide whether that's wanted. **Handled in `test_client.py`** (Dec 4, 2026): the client shows a `> ` prompt, erases the typed line after Enter, and lets the server's echo take its place. Incoming messages print above the prompt instead of in the middle of what's being typed.
 7. **Overlap with `test_client.py`.** Role 3's test client already handles several of these. Pick one client file for the final repo.
 
 ### Role 5: Commands and features (Ava)

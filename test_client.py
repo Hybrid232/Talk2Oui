@@ -1,10 +1,18 @@
 #!/usr/bin/env python3
 import calendar
 import os
+import shutil
 import socket
 import sys
 import threading
 import time
+
+# On Linux and Mac, readline lets us redraw what the user was typing
+# after an incoming message prints. Windows doesn't have it, which is fine.
+try:
+    import readline
+except ImportError:
+    readline = None
 
 # Old Windows consoles (like Windows PowerShell 5.1) only show colors after
 # this call; without it they print codes like ←[32m. It does nothing on Linux.
@@ -27,6 +35,52 @@ CYAN = "\033[36m"
 GREEN = "\033[32m"
 RED = "\033[31m"
 USER_COLORS = ["\033[31m", "\033[32m", "\033[33m", "\033[34m", "\033[35m", "\033[36m"]
+
+# Shown where the user types
+PROMPT = "> "
+# Keeps the typing thread and the receiving thread from printing at the same time
+screen_lock = threading.Lock()
+# True while "> " is on screen waiting for the user to type
+prompt_showing = False
+
+
+def show_prompt():
+    """Print the "> " prompt where the user types."""
+    global prompt_showing
+    with screen_lock:
+        print(PROMPT, end="", flush=True)
+        prompt_showing = True
+
+
+def erase_typed_line(message):
+    """Remove the "> message" line the user just sent; the server's copy replaces it."""
+    global prompt_showing
+    columns = shutil.get_terminal_size().columns
+    # A long message wraps onto more than one row, so count the rows to erase
+    rows = max(1, -(-(len(PROMPT) + len(message)) // columns))
+    with screen_lock:
+        # Move up to the start of the typed line, then clear everything below it
+        print(f"\033[{rows}A\r\033[J", end="", flush=True)
+        prompt_showing = False
+
+
+def show(text, last=False):
+    """Print an incoming line above the prompt, so it doesn't mix with what's being typed.
+
+    last=True is for the final line (like a disconnect) and leaves no prompt behind.
+    """
+    global prompt_showing
+    with screen_lock:
+        if not prompt_showing:
+            print(text)
+            return
+        if last:
+            print(f"\r\033[2K{text}")
+            prompt_showing = False
+            return
+        typed_so_far = readline.get_line_buffer() if readline else ""
+        # Clear the prompt line, print the message, then put the prompt back
+        print(f"\r\033[2K{text}\n{PROMPT}{typed_so_far}", end="", flush=True)
 
 
 def color_for_username(username):
@@ -142,7 +196,7 @@ def receive_messages(reader, server_ip, username, ready_event, stop_event):
             line = line.strip()
             if not line:
                 continue
-            print(format_incoming(line))
+            show(format_incoming(line))
             if line.startswith("SUCCESS|"):
                 print_banner(server_ip, username)
                 ready_event.set()
@@ -153,7 +207,7 @@ def receive_messages(reader, server_ip, username, ready_event, stop_event):
     except OSError:
         pass
     if not stop_event.is_set():
-        print(f"{RED}Disconnected from the server.{RESET}")
+        show(f"{RED}Disconnected from the server. Press Enter to exit.{RESET}", last=True)
     stop_event.set()
     ready_event.set()
 
@@ -201,12 +255,21 @@ def start_client():
 
     try:
         while not stop_event.is_set():
+            show_prompt()
             message = input()
+            # Remove what was typed; the server sends it back as "[time] name: text"
+            erase_typed_line(message)
+            if stop_event.is_set():
+                break
+            if message == "/quit":
+                # Mark it as on purpose first, so it isn't reported as a lost connection
+                stop_event.set()
             connection.sendall((message + "\n").encode("utf-8"))
             if message == "/quit":
+                print(f"{DIM}You left the chat room.{RESET}")
                 break
     except (EOFError, KeyboardInterrupt):
-        pass
+        stop_event.set()
     connection.close()
 
 
