@@ -1,8 +1,15 @@
 #!/usr/bin/env python3
+import calendar
+import os
 import socket
 import sys
 import threading
 import time
+
+# Old Windows consoles (like Windows PowerShell 5.1) only show colors after
+# this call; without it they print codes like ←[32m. It does nothing on Linux.
+if os.name == "nt":
+    os.system("")
 
 # Used only if auto-discovery finds nothing and the user doesn't type one
 DEFAULT_SERVER_IP = "127.0.0.1"
@@ -84,6 +91,21 @@ def get_server_ip():
     return answer or DEFAULT_SERVER_IP
 
 
+def utc_to_local(utc_time):
+    """Turn the server's HH:MM (always in UTC) into this computer's local time."""
+    try:
+        hour, minute = (int(part) for part in utc_time.split(":"))
+    except ValueError:
+        return utc_time
+    now = time.time()
+    today = time.gmtime(now)
+    seconds = calendar.timegm((today.tm_year, today.tm_mon, today.tm_mday, hour, minute, 0))
+    # A time later than right now must be from yesterday (sent just before midnight UTC)
+    if seconds > now + 60:
+        seconds -= 24 * 60 * 60
+    return time.strftime("%H:%M", time.localtime(seconds))
+
+
 def format_incoming(line):
     """Turn a raw protocol line into something friendly to read."""
     message_type = line.split("|", 1)[0]
@@ -91,7 +113,8 @@ def format_incoming(line):
     if message_type == "HISTORY":
         fields = line.split("|", 3)
         if len(fields) == 4:
-            _, timestamp, username, text = fields
+            _, utc_time, username, text = fields
+            timestamp = utc_to_local(utc_time)
             color = color_for_username(username)
             return f"{DIM}[{timestamp}] {color}{username}{RESET}{DIM}: {text}{RESET}"
         return line

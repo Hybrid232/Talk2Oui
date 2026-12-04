@@ -45,7 +45,8 @@ def broadcast(message, exclude=None):
 
 def record_history(username, text):
     """Remember a chat message so new users can see it when they join."""
-    entry = (time.strftime("%H:%M"), username, text)
+    # Saved in UTC so every client can convert it to its own time zone
+    entry = (time.strftime("%H:%M", time.gmtime()), username, text)
     with history_lock:
         message_history.append(entry)
         del message_history[:-MAX_HISTORY]

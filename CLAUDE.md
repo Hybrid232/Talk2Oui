@@ -65,7 +65,7 @@ Jordan's client and Taylor's client
 | SUCCESS | `SUCCESS\|You joined as <username>` | Username accepted |
 | NOTICE | `NOTICE\|<username> joined the chat room` / `NOTICE\|<username> left the chat room` | Someone joins or leaves |
 | MESSAGE | `MESSAGE\|<username>\|<text>` | A regular chat message, sent to everyone |
-| HISTORY | `HISTORY\|<HH:MM>\|<username>\|<text>` | Sent only to a client right after it joins, once per saved message, so it can see what was said before it connected |
+| HISTORY | `HISTORY\|<HH:MM>\|<username>\|<text>` | Sent only to a client right after it joins, once per saved message, so it can see what was said before it connected. `<HH:MM>` is always UTC; the client converts it to its own local time (clarified Dec 4, 2026, after an EC2 server in UTC showed history 7 hours off from live messages) |
 
 **Username rule:** 3–20 characters, letters, numbers and underscores only (`[A-Za-z0-9_]{3,20}`), and not already in use.
 
