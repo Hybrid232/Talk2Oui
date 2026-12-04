@@ -6,6 +6,11 @@ import re
 HOST = "0.0.0.0"
 PORT = 5000
 
+# A client broadcasts this on the local network to find the server,
+# so people don't have to type the server's IP address by hand.
+DISCOVERY_PORT = 5001
+DISCOVERY_REQUEST = b"TALK2OUI_DISCOVER"
+
 # Stores each connected socket and its username
 clients = {}
 # Prevents multiple threads from changing clients at the same time
@@ -108,6 +113,22 @@ def local_ip():
         probe.close()
 
 
+def run_discovery_responder():
+    """Answer clients broadcasting for the server's address, so they
+    can connect without being told the IP address ahead of time."""
+    listener = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    listener.bind(("0.0.0.0", DISCOVERY_PORT))
+    while True:
+        try:
+            data, sender_address = listener.recvfrom(1024)
+        except OSError:
+            break
+        if data == DISCOVERY_REQUEST:
+            reply = f"TALK2OUI_HERE|{socket.gethostname()}|{PORT}"
+            listener.sendto(reply.encode("utf-8"), sender_address)
+
+
 def start_server():
     """Start the chat server and accept multiple users."""
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -117,6 +138,7 @@ def start_server():
     server.listen()
     print(f"Chat server listening on {HOST}:{PORT}")
     print(f"Other computers can join with server address {local_ip()}")
+    threading.Thread(target=run_discovery_responder, daemon=True).start()
     try:
         while True:
             connection, address = server.accept()

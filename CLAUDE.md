@@ -68,6 +68,8 @@ Jordan's client and Taylor's client
 
 **Username rule:** 3–20 characters, letters, numbers and underscores only (`[A-Za-z0-9_]{3,20}`), and not already in use.
 
+**Server discovery (added Dec 3, 2026):** this is a separate helper step, not part of the TCP chat protocol above, and doesn't change it. Before asking the user for a server address, `test_client.py` broadcasts the text `TALK2OUI_DISCOVER` over UDP to `255.255.255.255:5001`. `chat_server.py` listens for that on UDP port 5001 (started as a background thread in `start_server()`) and replies directly to the sender with `TALK2OUI_HERE|<hostname>|<tcp port>`. If exactly one server answers within 1.5 seconds, the client connects to it with no typing needed; if several answer, the client lists them and asks which one; if none answer (different subnet, firewall, etc.), the client falls back to asking for an address like before. `install.sh` opens UDP port 5001 in `ufw` alongside TCP port 5000.
+
 ## Role 3: Message routing (Ava)
 
 Status: working first version of the server and a test client. `/list` and `/msg <user>` are left for Role 5.
@@ -278,6 +280,11 @@ if __name__ == "__main__":
 | Connect another user named Ava | Server rejects the duplicate username |
 | Type `/quit` as Jordan | Ava and Taylor see that Jordan left |
 | Close a client without `/quit` | Server still sends a leave notice |
+| Run `python3 test_client.py` with no arguments while the server is running | Client finds the server automatically and connects with no IP typed |
+| Run two servers on the same network, then `python3 test_client.py` with no arguments | Client lists both servers and asks which one to join |
+| Run `python3 test_client.py` with no server reachable | Client says none was found and asks for an address, as before |
+| Connect, send and receive a few messages | Each message shows a timestamp and a username colored consistently; notices and errors are styled too |
+| Connect with a username that's already taken | Client prints the `ERROR` line and exits immediately instead of waiting on the next line typed |
 
 ### Presentation explanation
 
@@ -285,10 +292,10 @@ When Ava types a message, her client sends it through a socket to the chat serve
 
 ### Known issues to fix later (not yet changed in the code above)
 
-1. **Message framing.** `recv(1024)` can return half a line or several lines at once, because TCP doesn't keep message boundaries. Read lines with a buffer or `connection.makefile()` instead. This matters most for the username line.
+1. **Message framing.** `recv(1024)` can return half a line or several lines at once, because TCP doesn't keep message boundaries. **Fixed client-side** (Dec 3, 2026): `test_client.py` now reads with `connection.makefile()` instead of raw `recv`. Still open server-side: `chat_server.py` still reads the username line with raw `recv(1024)`, which matters most right at sign-in.
 2. **Overlapping sends.** Two threads can call `sendall` on the same socket at once and mix their bytes. A small lock per connection fixes it.
 3. **`|` inside messages.** A chat message can contain `|`. Clients should split `MESSAGE` lines with `split("|", 2)`.
-4. **Rejected test client.** If the server rejects the username, `test_client.py` keeps waiting for input. It should exit when it receives `ERROR`.
+4. ~~**Rejected test client.** If the server rejects the username, `test_client.py` keeps waiting for input. It should exit when it receives `ERROR`.~~ **Fixed** (Dec 3, 2026): the client now exits as soon as it reads an `ERROR` line, instead of waiting on the next `input()`.
 
 ## Commands
 

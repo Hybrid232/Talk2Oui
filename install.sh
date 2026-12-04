@@ -35,9 +35,10 @@ chmod 755 /usr/local/bin/talk2oui /usr/local/bin/talk2oui-server
 # Add Talk2Oui to the app menu
 install -m 644 "$SOURCE_DIR/linux/talk2oui.desktop" /usr/share/applications/talk2oui.desktop
 
-# Open port 5000 if the Ubuntu firewall is turned on
+# Open the chat port and the server-discovery port if the Ubuntu firewall is turned on
 if command -v ufw > /dev/null && ufw status | grep -q "Status: active"; then
     ufw allow 5000/tcp
+    ufw allow 5001/udp
 fi
 
 # Optional: run the server as a background service
