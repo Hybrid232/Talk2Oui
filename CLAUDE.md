@@ -65,8 +65,11 @@ Jordan's client and Taylor's client
 | SUCCESS | `SUCCESS\|You joined as <username>` | Username accepted |
 | NOTICE | `NOTICE\|<username> joined the chat room` / `NOTICE\|<username> left the chat room` | Someone joins or leaves |
 | MESSAGE | `MESSAGE\|<username>\|<text>` | A regular chat message, sent to everyone |
+| HISTORY | `HISTORY\|<HH:MM>\|<username>\|<text>` | Sent only to a client right after it joins, once per saved message, so it can see what was said before it connected |
 
 **Username rule:** 3–20 characters, letters, numbers and underscores only (`[A-Za-z0-9_]{3,20}`), and not already in use.
+
+**Chat history on join (added Dec 3, 2026):** `chat_server.py` keeps the last `MAX_HISTORY` (20) chat messages in memory (`message_history`), added to right after each one is broadcast. Right after a client's username is accepted (`SUCCESS`, before the join `NOTICE` goes out to everyone else), the server sends that client a `NOTICE|-- last N message(s) --` line followed by one `HISTORY` line per saved message, oldest first. History is in-memory only — it resets when the server restarts, and a brand-new server with nothing said yet sends no history lines at all.
 
 **Server discovery (added Dec 3, 2026):** this is a separate helper step, not part of the TCP chat protocol above, and doesn't change it. Before asking the user for a server address, `test_client.py` broadcasts the text `TALK2OUI_DISCOVER` over UDP to `255.255.255.255:5001`. `chat_server.py` listens for that on UDP port 5001 (started as a background thread in `start_server()`) and replies directly to the sender with `TALK2OUI_HERE|<hostname>|<tcp port>`. If exactly one server answers within 1.5 seconds, the client connects to it with no typing needed; if several answer, the client lists them and asks which one; if none answer (different subnet, firewall, etc.), the client falls back to asking for an address like before. `install.sh` opens UDP port 5001 in `ufw` alongside TCP port 5000.
 
@@ -285,6 +288,8 @@ if __name__ == "__main__":
 | Run `python3 test_client.py` with no server reachable | Client says none was found and asks for an address, as before |
 | Connect, send and receive a few messages | Each message shows a timestamp and a username colored consistently; notices and errors are styled too |
 | Connect with a username that's already taken | Client prints the `ERROR` line and exits immediately instead of waiting on the next line typed |
+| Ava and Jordan chat a bit, then Taylor connects | Taylor sees "-- last N message(s) --" followed by Ava and Jordan's recent messages, each with its original timestamp, before any new live messages |
+| Restart the server, then connect a client | No history is shown — it's cleared on restart |
 
 ### Presentation explanation
 

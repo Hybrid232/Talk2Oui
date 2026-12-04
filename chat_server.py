@@ -2,6 +2,7 @@
 import socket
 import threading
 import re
+import time
 
 HOST = "0.0.0.0"
 PORT = 5000
@@ -11,10 +12,18 @@ PORT = 5000
 DISCOVERY_PORT = 5001
 DISCOVERY_REQUEST = b"TALK2OUI_DISCOVER"
 
+# How many past chat messages a newly joined user gets shown
+MAX_HISTORY = 20
+
 # Stores each connected socket and its username
 clients = {}
 # Prevents multiple threads from changing clients at the same time
 clients_lock = threading.Lock()
+
+# Keeps the most recent chat messages so new users can see what they missed
+message_history = []
+# Prevents multiple threads from changing message_history at the same time
+history_lock = threading.Lock()
 
 
 def send_line(connection, message):
@@ -32,6 +41,25 @@ def broadcast(message, exclude=None):
                 send_line(connection, message)
             except OSError:
                 remove_client(connection)
+
+
+def record_history(username, text):
+    """Remember a chat message so new users can see it when they join."""
+    entry = (time.strftime("%H:%M"), username, text)
+    with history_lock:
+        message_history.append(entry)
+        del message_history[:-MAX_HISTORY]
+
+
+def send_history(connection):
+    """Send a newly joined user the chat messages they missed."""
+    with history_lock:
+        history_to_send = list(message_history)
+    if not history_to_send:
+        return
+    send_line(connection, f"NOTICE|-- last {len(history_to_send)} message(s) --")
+    for timestamp, username, text in history_to_send:
+        send_line(connection, f"HISTORY|{timestamp}|{username}|{text}")
 
 
 def valid_username(username):
@@ -78,6 +106,7 @@ def handle_client(connection, address):
             clients[connection] = username
 
         send_line(connection, f"SUCCESS|You joined as {username}")
+        send_history(connection)
         broadcast(f"NOTICE|{username} joined the chat room", exclude=connection)
         print(f"{username} connected from {address}")
 
@@ -92,8 +121,10 @@ def handle_client(connection, address):
             # Leave the chat normally
             if message == "/quit":
                 break
-            # Broadcast a normal message to everyone
+            # Broadcast a normal message to everyone, and remember it
+            # so the next person who joins can see it too
             broadcast(f"MESSAGE|{username}|{message}")
+            record_history(username, message)
     except (ConnectionResetError, BrokenPipeError, OSError):
         pass
     finally:

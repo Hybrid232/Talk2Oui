@@ -86,8 +86,17 @@ def get_server_ip():
 
 def format_incoming(line):
     """Turn a raw protocol line into something friendly to read."""
+    message_type = line.split("|", 1)[0]
+
+    if message_type == "HISTORY":
+        fields = line.split("|", 3)
+        if len(fields) == 4:
+            _, timestamp, username, text = fields
+            color = color_for_username(username)
+            return f"{DIM}[{timestamp}] {color}{username}{RESET}{DIM}: {text}{RESET}"
+        return line
+
     parts = line.split("|", 2)
-    message_type = parts[0]
     timestamp = time.strftime("%H:%M")
 
     if message_type == "MESSAGE" and len(parts) == 3:
